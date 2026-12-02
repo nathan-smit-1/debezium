@@ -241,6 +241,9 @@
         <adapter.name>logminer</adapter.name>
         <log.mining.buffer.type.name>memory</log.mining.buffer.type.name>
         <log.mining.read.only.mode>false</log.mining.read.only.mode>
+        <log.mining.deferred.transaction.start.mode>false</log.mining.deferred.transaction.start.mode>
+        <log.mining.deferred.transaction.cache.pin.mode>false</log.mining.deferred.transaction.cache.pin.mode>
+        <log.mining.buffer.reread.transactions.mode>true</log.mining.buffer.reread.transactions.mode>
         <version.oracle.server>19.3.0</version.oracle.server>
         <streaming.min.connected.ms>0</streaming.min.connected.ms>
 
@@ -362,6 +365,9 @@
                         <database.connection.adapter>${adapter.name}</database.connection.adapter>
                         <log.mining.buffer.type>${log.mining.buffer.type.name}</log.mining.buffer.type>
                         <internal.log.mining.read.only>${log.mining.read.only.mode}</internal.log.mining.read.only>
+                        <log.mining.buffer.deferred.transaction.start>${log.mining.deferred.transaction.start.mode}</log.mining.buffer.deferred.transaction.start>
+                        <log.mining.buffer.deferred.transaction.cache.pin>${log.mining.deferred.transaction.cache.pin.mode}</log.mining.buffer.deferred.transaction.cache.pin>
+                        <log.mining.buffer.reread.transactions>${log.mining.buffer.reread.transactions.mode}</log.mining.buffer.reread.transactions>
                         <javax.xml.parsers.SAXParserFactory>com.sun.org.apache.xerces.internal.jaxp.SAXParserFactoryImpl</javax.xml.parsers.SAXParserFactory>
                         <version.oracle.server>${version.oracle.server}</version.oracle.server>
                         <debezium.test.streaming.min.connected.ms>${streaming.min.connected.ms}</debezium.test.streaming.min.connected.ms>
@@ -832,6 +838,39 @@
                 <log.mining.buffer.type.name>ehcache</log.mining.buffer.type.name>
             </properties>
             <!-- todo: when using this profile, enforce oracle-xstream being mutually exclusive -->
+        </profile>
+        <!-- Enables deferred transaction start across integration tests where LOB is not enabled -->
+        <profile>
+            <id>oracle-deferred</id>
+            <activation>
+                <activeByDefault>false</activeByDefault>
+            </activation>
+            <properties>
+                <log.mining.deferred.transaction.start.mode>true</log.mining.deferred.transaction.start.mode>
+            </properties>
+        </profile>
+        <!-- Enables deferred transaction start with promoted transaction cache pinning across integration tests where LOB is not enabled -->
+        <profile>
+            <id>oracle-deferred-cache-pin</id>
+            <activation>
+                <activeByDefault>false</activeByDefault>
+            </activation>
+            <properties>
+                <log.mining.deferred.transaction.start.mode>true</log.mining.deferred.transaction.start.mode>
+                <log.mining.deferred.transaction.cache.pin.mode>true</log.mining.deferred.transaction.cache.pin.mode>
+            </properties>
+        </profile>
+        <!-- Enables deferred transaction start with promoted transaction cache pinning and without step-by-step re-reading -->
+        <profile>
+            <id>oracle-deferred-cache-pin-no-reread</id>
+            <activation>
+                <activeByDefault>false</activeByDefault>
+            </activation>
+            <properties>
+                <log.mining.deferred.transaction.start.mode>true</log.mining.deferred.transaction.start.mode>
+                <log.mining.deferred.transaction.cache.pin.mode>true</log.mining.deferred.transaction.cache.pin.mode>
+                <log.mining.buffer.reread.transactions.mode>false</log.mining.buffer.reread.transactions.mode>
+            </properties>
         </profile>
         <profile>
             <id>apicurio</id>

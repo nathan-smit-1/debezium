@@ -155,7 +155,17 @@ public class TestHelper {
      */
     public static Configuration.Builder defaultConfig() {
         JdbcConfiguration jdbcConfiguration = defaultJdbcConfig();
-        Configuration.Builder builder = Configuration.create();
+        final boolean deferredStart = isBufferedLogMiner()
+                && Boolean.parseBoolean(System.getProperty(OracleConnectorConfig.LOG_MINING_BUFFER_DEFERRED_TRANSACTION_START.name()));
+        final boolean deferredCachePin = isBufferedLogMiner()
+                && Boolean.parseBoolean(System.getProperty(OracleConnectorConfig.LOG_MINING_BUFFER_DEFERRED_TRANSACTION_CACHE_PIN.name()));
+        final String rereadProp = isBufferedLogMiner()
+                ? System.getProperty(OracleConnectorConfig.LOG_MINING_BUFFER_REREAD_TRANSACTIONS.name())
+                : null;
+        final Boolean rereadTransactions = Strings.isNullOrEmpty(rereadProp) ? null : Boolean.parseBoolean(rereadProp);
+        Configuration.Builder builder = (deferredStart || deferredCachePin || rereadTransactions != null)
+                ? new DeferredTestConfigurationBuilder(deferredStart, deferredCachePin, rereadTransactions)
+                : Configuration.create();
 
         jdbcConfiguration.forEach(
                 (field, value) -> builder.with(ConfigurationNames.DATABASE_CONFIG_PREFIX + field, value));
@@ -223,6 +233,36 @@ public class TestHelper {
 
     public static String getEhcacheGlobalCacheConfig() {
         return "<persistence directory=\"./target/data\"/>";
+    }
+
+    private static class DeferredTestConfigurationBuilder extends Configuration.Builder {
+        private final boolean deferredStart;
+        private final boolean deferredCachePin;
+        private final Boolean rereadTransactions;
+
+        DeferredTestConfigurationBuilder(boolean deferredStart, boolean deferredCachePin, Boolean rereadTransactions) {
+            this.deferredStart = deferredStart;
+            this.deferredCachePin = deferredCachePin;
+            this.rereadTransactions = rereadTransactions;
+        }
+
+        @Override
+        public Configuration build() {
+            final Configuration base = super.build();
+            final Configuration.Builder copy = Configuration.copy(base);
+            if (!base.getBoolean(OracleConnectorConfig.LOB_ENABLED)) {
+                if (deferredStart) {
+                    copy.withDefault(OracleConnectorConfig.LOG_MINING_BUFFER_DEFERRED_TRANSACTION_START, true);
+                }
+                if (deferredCachePin) {
+                    copy.withDefault(OracleConnectorConfig.LOG_MINING_BUFFER_DEFERRED_TRANSACTION_CACHE_PIN, true);
+                }
+            }
+            if (rereadTransactions != null) {
+                copy.withDefault(OracleConnectorConfig.LOG_MINING_BUFFER_REREAD_TRANSACTIONS, rereadTransactions);
+            }
+            return copy.build();
+        }
     }
 
     public static String getEhcacheBasicCacheConfig(int sizeBytes) {

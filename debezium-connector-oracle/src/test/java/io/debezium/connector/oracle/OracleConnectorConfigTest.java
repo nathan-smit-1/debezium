@@ -30,6 +30,7 @@ import org.slf4j.LoggerFactory;
 import io.debezium.config.CommonConnectorConfig;
 import io.debezium.config.Configuration;
 import io.debezium.config.Field;
+import io.debezium.connector.oracle.util.TestHelper;
 import io.debezium.doc.FixFor;
 import io.debezium.junit.logging.LogInterceptor;
 import io.debezium.storage.kafka.history.KafkaSchemaHistory;
@@ -704,5 +705,43 @@ public class OracleConnectorConfigTest {
         assertThat(config.validateAndRecord(fields, LOGGER::error)).isTrue();
         final OracleConnectorConfig connectorConfig = new OracleConnectorConfig(config);
         assertThat(connectorConfig.isDeferredLogMinerTransactionCachePinEnabled()).isFalse();
+    }
+
+    @Test
+    public void shouldApplyDeferredCachePinTestProfileOnlyWhenLobIsNotEnabled() {
+        final String startProp = OracleConnectorConfig.LOG_MINING_BUFFER_DEFERRED_TRANSACTION_START.name();
+        final String pinProp = OracleConnectorConfig.LOG_MINING_BUFFER_DEFERRED_TRANSACTION_CACHE_PIN.name();
+        final String prevStart = System.getProperty(startProp);
+        final String prevPin = System.getProperty(pinProp);
+        try {
+            System.setProperty(startProp, "true");
+            System.setProperty(pinProp, "true");
+
+            final OracleConnectorConfig defaultTestConfig = new OracleConnectorConfig(TestHelper.defaultConfig().build());
+            assertThat(defaultTestConfig.isDeferredLogMinerTransactionStartBehaviorEnabled()).isTrue();
+            assertThat(defaultTestConfig.isDeferredLogMinerTransactionCachePinEnabled()).isTrue();
+
+            final Configuration lobConfig = TestHelper.defaultConfig()
+                    .with(OracleConnectorConfig.LOB_ENABLED, true)
+                    .build();
+            assertThat(lobConfig.validateAndRecord(OracleConnectorConfig.ALL_FIELDS, LOGGER::error)).isTrue();
+            final OracleConnectorConfig lobConnectorConfig = new OracleConnectorConfig(lobConfig);
+            assertThat(lobConnectorConfig.isDeferredLogMinerTransactionStartBehaviorEnabled()).isFalse();
+            assertThat(lobConnectorConfig.isDeferredLogMinerTransactionCachePinEnabled()).isFalse();
+        }
+        finally {
+            if (prevStart == null) {
+                System.clearProperty(startProp);
+            }
+            else {
+                System.setProperty(startProp, prevStart);
+            }
+            if (prevPin == null) {
+                System.clearProperty(pinProp);
+            }
+            else {
+                System.setProperty(pinProp, prevPin);
+            }
+        }
     }
 }
